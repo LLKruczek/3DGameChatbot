@@ -1,0 +1,167 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static admin_modify %}
+
+{% block title %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block extrahead %}
+{{ block.super }}
+<style>
+.log-container {
+    max-height: 500px;
+    overflow-y: auto;
+    border: 1px solid #ddd;
+    padding: 10px;
+    background: #f9f9f9;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+}
+
+.log-entry {
+    margin-bottom: 5px;
+    padding: 5px;
+    border-left: 3px solid #17a2b8;
+}
+
+.log-entry.error {
+    border-left-color: #dc3545;
+    background-color: #f8d7da;
+}
+
+.log-entry.warning {
+    border-left-color: #ffc107;
+    background-color: #fff3cd;
+}
+
+.log-entry.info {
+    border-left-color: #17a2b8;
+    background-color: #d1ecf1;
+}
+
+.log-timestamp {
+    font-weight: bold;
+    color: #666;
+}
+
+.log-level {
+    font-weight: bold;
+    text-transform: uppercase;
+}
+
+.log-level.error {
+    color: #dc3545;
+}
+
+.log-level.warning {
+    color: #856404;
+}
+
+.log-level.info {
+    color: #0c5460;
+}
+
+.session-info-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.session-info-table th,
+.session-info-table td {
+    padding: 8px 12px;
+    text-align: left;
+    border-bottom: 1px solid #ddd;
+}
+
+.session-info-table th {
+    background-color: #f8f9fa;
+    font-weight: bold;
+    width: 150px;
+}
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+&rsaquo; <a href="{% url 'admin:crawler_app_crawlsession_changelist' %}">{% trans 'Crawl sessions' %}</a>
+&rsaquo; <a href="{% url 'admin:crawler_app_crawlsession_change' session.id %}">{{ session.name }}</a>
+&rsaquo; {% trans 'Logs' %}
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="results">
+    <div class="module">
+        <h2>Session Information</h2>
+        <table class="session-info-table">
+            <tr>
+                <th>Name:</th>
+                <td>{{ session.name }}</td>
+            </tr>
+            <tr>
+                <th>Base URL:</th>
+                <td>
+                    <a href="{{ session.base_url }}" target="_blank" rel="noopener noreferrer">
+                        {{ session.base_url }}
+                    </a>
+                </td>
+            </tr>
+            <tr>
+                <th>Status:</th>
+                <td>
+                    <span class="log-level {{ session.status|lower }}">
+                        {{ session.status|upper }}
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <th>Pages Crawled:</th>
+                <td>{{ session.pages_crawled }}</td>
+            </tr>
+            <tr>
+                <th>Links Discovered:</th>
+                <td>{{ session.total_links_discovered }}</td>
+            </tr>
+            <tr>
+                <th>Started:</th>
+                <td>{{ session.started_at|date:"Y-m-d H:i:s" }}</td>
+            </tr>
+            <tr>
+                <th>Completed:</th>
+                <td>{{ session.completed_at|date:"Y-m-d H:i:s" }}</td>
+            </tr>
+        </table>
+    </div>
+    
+    <div class="module">
+        <h2>Log Entries ({{ logs|length }} total)</h2>
+        {% if logs %}
+            <div class="log-container">
+                {% for log in logs %}
+                <div class="log-entry {{ log.level|lower }}">
+                    <span class="log-timestamp">[{{ log.timestamp|date:"Y-m-d H:i:s" }}]</span>
+                    <span class="log-level {{ log.level|lower }}">{{ log.level }}:</span>
+                    <span class="log-message">{{ log.message }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="log-container">
+                <div class="log-entry info">
+                    <span class="log-timestamp">[{{ "now"|date:"Y-m-d H:i:s" }}]</span>
+                    <span class="log-level info">INFO:</span>
+                    <span class="log-message">No log entries found for this session.</span>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+    
+    <div class="submit-row">
+        <a href="{% url 'admin:crawler_app_crawlsession_change' session.id %}" class="default">
+            <i class="fas fa-arrow-left"></i> Back to Session
+        </a>
+        <a href="{% url 'admin:crawler_app_crawlsession_changelist' %}" class="default">
+            <i class="fas fa-list"></i> All Sessions
+        </a>
+    </div>
+</div>
+{% endblock %}

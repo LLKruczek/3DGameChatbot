@@ -1,0 +1,271 @@
+{% extends 'base.html' %}
+
+{% block title %}Web Crawler Admin - Django Crawler{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1><i class="fas fa-cogs me-2"></i>Web Crawler Administration</h1>
+            <div>
+                <a href="{% url 'web_crawler:start_crawl' %}" class="btn crawl-button me-2">
+                    <i class="fas fa-play me-2"></i>Start New Crawl
+                </a>
+                <a href="/admin/" class="btn btn-outline-secondary">
+                    <i class="fas fa-cog me-2"></i>Django Admin
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-center border-primary">
+            <div class="card-body">
+                <i class="fas fa-database fa-2x text-primary mb-3"></i>
+                <h5 class="card-title">Total Pages</h5>
+                <h3 class="text-primary">{{ total_pages }}</h3>
+                <p class="card-text text-muted">Crawled pages stored</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center border-success">
+            <div class="card-body">
+                <i class="fas fa-list fa-2x text-success mb-3"></i>
+                <h5 class="card-title">Total Sessions</h5>
+                <h3 class="text-success">{{ total_sessions }}</h3>
+                <p class="card-text text-muted">Crawl sessions created</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center border-warning">
+            <div class="card-body">
+                <i class="fas fa-play fa-2x text-warning mb-3"></i>
+                <h5 class="card-title">Active Sessions</h5>
+                <h3 class="text-warning">{{ active_sessions }}</h3>
+                <p class="card-text text-muted">Currently running</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center border-info">
+            <div class="card-body">
+                <i class="fas fa-chart-line fa-2x text-info mb-3"></i>
+                <h5 class="card-title">Success Rate</h5>
+                <h3 class="text-info">
+                    {% if total_sessions > 0 %}
+                        {% widthratio total_sessions|add:"-1" total_sessions 100 %}%
+                    {% else %}
+                        0%
+                    {% endif %}
+                </h3>
+                <p class="card-text text-muted">Completed sessions</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-bolt me-2"></i>Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="d-grid">
+                            <a href="{% url 'web_crawler:start_crawl' %}" class="btn btn-primary btn-lg">
+                                <i class="fas fa-play me-2"></i>Start New Crawl
+                            </a>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="d-grid">
+                            <a href="/admin/crawler_app/crawlsession/" class="btn btn-outline-primary btn-lg">
+                                <i class="fas fa-list me-2"></i>Manage Sessions
+                            </a>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="d-grid">
+                            <a href="/admin/crawler_app/crawledpage/" class="btn btn-outline-success btn-lg">
+                                <i class="fas fa-file-alt me-2"></i>View Pages
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Sessions -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-history me-2"></i>Recent Crawl Sessions</h5>
+                <a href="/admin/crawler_app/crawlsession/" class="btn btn-sm btn-outline-primary">
+                    <i class="fas fa-external-link-alt me-1"></i>View All
+                </a>
+            </div>
+            <div class="card-body">
+                {% if sessions %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Name</th>
+                                    <th>URL</th>
+                                    <th>Status</th>
+                                    <th>Progress</th>
+                                    <th>Started</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for session in sessions %}
+                                <tr>
+                                    <td><span class="badge bg-secondary">#{{ session.id }}</span></td>
+                                    <td>
+                                        <strong>{{ session.name|truncatechars:30 }}</strong>
+                                    </td>
+                                    <td>
+                                        <a href="{{ session.base_url }}" target="_blank" class="text-decoration-none">
+                                            {{ session.base_url|truncatechars:25 }}
+                                            <i class="fas fa-external-link-alt ms-1"></i>
+                                        </a>
+                                    </td>
+                                    <td>
+                                        {% if session.status == 'completed' %}
+                                            <span class="badge bg-success">Completed</span>
+                                        {% elif session.status == 'running' %}
+                                            <span class="badge bg-warning">Running</span>
+                                        {% elif session.status == 'failed' %}
+                                            <span class="badge bg-danger">Failed</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">Pending</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="progress" style="width: 100px; height: 20px;">
+                                            {% if session.max_pages > 0 %}
+                                                {% widthratio session.pages_crawled session.max_pages 100 as progress_percent %}
+                                            {% else %}
+                                                {% widthratio session.pages_crawled 1 100 as progress_percent %}
+                                            {% endif %}
+                                            <div class="progress-bar 
+                                                {% if session.status == 'completed' %}bg-success
+                                                {% elif session.status == 'running' %}bg-warning
+                                                {% elif session.status == 'failed' %}bg-danger
+                                                {% else %}bg-secondary{% endif %}" 
+                                                role="progressbar" 
+                                                style="width: {{ progress_percent }}%"
+                                                aria-valuenow="{{ progress_percent }}" 
+                                                aria-valuemin="0" 
+                                                aria-valuemax="100">
+                                                {{ session.pages_crawled }}/{{ session.max_pages }}
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        {% if session.started_at %}
+                                            {{ session.started_at|date:"M d, H:i" }}
+                                        {% else %}
+                                            <span class="text-muted">Not started</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="btn-group" role="group">
+                                            <a href="{% url 'crawler_app:session_detail' session.id %}" 
+                                               class="btn btn-sm btn-outline-primary" 
+                                               title="View Details">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                            <a href="/admin/crawler_app/crawlsession/{{ session.id }}/change/" 
+                                               class="btn btn-sm btn-outline-secondary" 
+                                               title="Edit">
+                                                <i class="fas fa-edit"></i>
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                        <h5 class="text-muted">No crawl sessions yet</h5>
+                        <p class="text-muted">Start your first crawl to see sessions here</p>
+                        <a href="{% url 'web_crawler:start_crawl' %}" class="btn crawl-button">
+                            <i class="fas fa-play me-2"></i>Start Crawling
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- System Information -->
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>System Information</h6>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled mb-0">
+                    <li><strong>Django Version:</strong> 4.2.7</li>
+                    <li><strong>Database:</strong> PostgreSQL</li>
+                    <li><strong>Task Queue:</strong> Celery + Redis</li>
+                    <li><strong>Environment:</strong> Docker</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-link me-2"></i>Quick Links</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="/admin/" class="btn btn-outline-primary btn-sm">
+                        <i class="fas fa-cog me-2"></i>Django Admin
+                    </a>
+                    <a href="/admin/crawler_app/crawlsession/" class="btn btn-outline-secondary btn-sm">
+                        <i class="fas fa-list me-2"></i>Crawl Sessions
+                    </a>
+                    <a href="/admin/crawler_app/crawledpage/" class="btn btn-outline-success btn-sm">
+                        <i class="fas fa-file-alt me-2"></i>Crawled Pages
+                    </a>
+                    <a href="/admin/crawler_app/crawllog/" class="btn btn-outline-info btn-sm">
+                        <i class="fas fa-clipboard-list me-2"></i>Crawl Logs
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Auto-refresh every 30 seconds if there are active sessions
+{% if active_sessions > 0 %}
+setTimeout(function() {
+    location.reload();
+}, 30000);
+{% endif %}
+</script>
+{% endblock %}

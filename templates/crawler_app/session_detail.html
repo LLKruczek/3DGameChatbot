@@ -1,0 +1,605 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ session.name }} - Django Crawler{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1><i class="fas fa-spider me-2"></i>{{ session.name }}</h1>
+            <div>
+                {% if session.status == 'running' %}
+                    <span class="badge bg-warning fs-6">Running</span>
+                {% elif session.status == 'completed' %}
+                    <span class="badge bg-success fs-6">Completed</span>
+                {% elif session.status == 'failed' %}
+                    <span class="badge bg-danger fs-6">Failed</span>
+                {% else %}
+                    <span class="badge bg-secondary fs-6">Pending</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-link fa-2x text-primary mb-3"></i>
+                <h6 class="card-title">Base URL</h6>
+                <p class="card-text">
+                    <a href="{{ session.base_url }}" target="_blank" class="text-decoration-none">
+                        {{ session.base_url|truncatechars:20 }}
+                        <i class="fas fa-external-link-alt ms-1"></i>
+                    </a>
+                </p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-file-alt fa-2x text-success mb-3"></i>
+                <h6 class="card-title">Pages Crawled</h6>
+                {% if session.status == 'running' %}
+                    <span class="badge bg-warning fs-6">
+                        <i class="fas fa-spinner fa-spin me-1"></i>In Progress
+                    </span>
+                {% else %}
+                    <h4 class="text-success" id="pages-crawled">{{ session.pages_crawled }}</h4>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-sitemap fa-2x text-info mb-3"></i>
+                <h6 class="card-title">Links Discovered</h6>
+                {% if session.status == 'running' %}
+                    <span class="badge bg-warning fs-6">
+                        <i class="fas fa-spinner fa-spin me-1"></i>In Progress
+                    </span>
+                {% else %}
+                    <h4 class="text-info" id="links-discovered">{{ session.total_links_discovered }}</h4>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-clock fa-2x text-warning mb-3"></i>
+                <h6 class="card-title">Duration</h6>
+                <p class="card-text">
+                    {% if session.completed_at and session.started_at %}
+                        <span id="duration-precise" 
+                              data-started="{{ session.started_at|date:'c' }}" 
+                              data-completed="{{ session.completed_at|date:'c' }}">
+                            Calculating...
+                        </span>
+                    {% elif session.started_at %}
+                        <span id="duration-running" 
+                              data-started="{{ session.started_at|date:'c' }}">
+                            {{ session.started_at|timesince }} ago
+                        </span>
+                    {% else %}
+                        Not started
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if session.error_message %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="alert alert-danger">
+            <h6><i class="fas fa-exclamation-triangle me-2"></i>Error Message</h6>
+            <p class="mb-0">{{ session.error_message }}</p>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-file-alt me-2"></i>Crawled Pages</h5>
+            </div>
+            <div class="card-body">
+                <div id="pages-loading" class="text-center py-4" style="display: none;">
+                    <i class="fas fa-spinner fa-spin fa-2x text-primary mb-3"></i>
+                    <p class="text-muted">Loading latest pages...</p>
+                </div>
+                
+                <div id="pages-content">
+                    {% if pages %}
+                        <div class="table-responsive">
+                            <table class="table table-hover" id="crawled-pages-container">
+                                <thead>
+                                    <tr>
+                                        <th>Title</th>
+                                        <th>URL</th>
+                                        <th>Crawled</th>
+                                        <th>Size</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for page in pages %}
+                                    <tr>
+                                        <td>{{ page.title|truncatechars:30 }}</td>
+                                        <td>
+                                            <a href="{{ page.url }}" target="_blank" class="text-decoration-none">
+                                                {{ page.url|truncatechars:40 }}
+                                                <i class="fas fa-external-link-alt ms-1"></i>
+                                            </a>
+                                        </td>
+                                        <td>{{ page.crawled_at|date:"M d, H:i" }}</td>
+                                        <td>{{ page.get_file_size|filesizeformat }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4">
+                            <i class="fas fa-inbox fa-2x text-muted mb-3"></i>
+                            <p class="text-muted">No pages crawled yet.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-list me-2"></i>Recent Logs</h5>
+                <a href="/admin/crawler_app/crawlsession/{{ session.id }}/logs/" 
+                   class="btn btn-sm btn-outline-primary" 
+                   target="_blank">
+                    <i class="fas fa-external-link-alt me-1"></i>View All Logs
+                </a>
+            </div>
+            <div class="card-body">
+                {% if logs %}
+                    <div class="log-container" style="max-height: 400px; overflow-y: auto;">
+                        {% for log in logs %}
+                        <div class="mb-2 p-2 border-start border-3 
+                                    {% if log.level == 'ERROR' %}border-danger bg-danger bg-opacity-10
+                                    {% elif log.level == 'WARNING' %}border-warning bg-warning bg-opacity-10
+                                    {% else %}border-info bg-info bg-opacity-10{% endif %}">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <span class="badge 
+                                           {% if log.level == 'ERROR' %}bg-danger
+                                           {% elif log.level == 'WARNING' %}bg-warning
+                                           {% else %}bg-info{% endif %} me-2">
+                                    {{ log.level }}
+                                </span>
+                                <small class="text-muted">{{ log.timestamp|date:"H:i:s" }}</small>
+                            </div>
+                            <p class="mb-0 mt-1 small">{{ log.message }}</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-inbox fa-2x text-muted mb-3"></i>
+                        <p class="text-muted">No logs available.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="d-flex gap-2">
+            <a href="{% url 'crawler_app:dashboard' %}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Back to Dashboard
+            </a>
+            {% if session.status == 'completed' and session.pages_crawled > 0 %}
+                <a href="{% url 'crawler_app:session_all_pages' session.id %}" class="btn btn-primary">
+                    <i class="fas fa-list me-2"></i>View All Crawled Pages
+                </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Calculate precise duration for completed sessions
+    const durationElement = document.getElementById('duration-precise');
+    if (durationElement) {
+        const started = new Date(durationElement.dataset.started);
+        const completed = new Date(durationElement.dataset.completed);
+        const durationMs = completed - started;
+        
+        const minutes = Math.floor(durationMs / 60000);
+        const seconds = Math.floor((durationMs % 60000) / 1000);
+        
+        if (minutes > 0) {
+            durationElement.textContent = `${minutes} minute${minutes !== 1 ? 's' : ''}, ${seconds} second${seconds !== 1 ? 's' : ''}`;
+        } else {
+            durationElement.textContent = `${seconds} second${seconds !== 1 ? 's' : ''}`;
+        }
+    }
+    
+    // Update running duration every second
+    const runningElement = document.getElementById('duration-running');
+    if (runningElement) {
+        const started = new Date(runningElement.dataset.started);
+        
+        function updateRunningDuration() {
+            const now = new Date();
+            const durationMs = now - started;
+            
+            const minutes = Math.floor(durationMs / 60000);
+            const seconds = Math.floor((durationMs % 60000) / 1000);
+            
+            if (minutes > 0) {
+                runningElement.textContent = `${minutes} minute${minutes !== 1 ? 's' : ''}, ${seconds} second${seconds !== 1 ? 's' : ''}`;
+            } else {
+                runningElement.textContent = `${seconds} second${seconds !== 1 ? 's' : ''}`;
+            }
+        }
+        
+        updateRunningDuration();
+        setInterval(updateRunningDuration, 1000);
+    }
+    
+    // Immediately fetch the 20 newest pages when page loads
+    fetchLatestPages();
+});
+
+// Function to fetch the latest pages immediately
+function fetchLatestPages() {
+    console.log('Fetching latest pages immediately...');
+    
+    // Show loading indicator
+    const loadingElement = document.getElementById('pages-loading');
+    const contentElement = document.getElementById('pages-content');
+    
+    if (loadingElement && contentElement) {
+        loadingElement.style.display = 'block';
+        contentElement.style.display = 'none';
+    }
+    
+    fetch('{% url "crawler_app:session_pages" session.id %}')
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(pages => {
+            console.log(`Immediate fetch: received ${pages.length} pages`);
+            updateCrawledPages(pages);
+            
+            // Hide loading indicator and show content
+            if (loadingElement && contentElement) {
+                loadingElement.style.display = 'none';
+                contentElement.style.display = 'block';
+            }
+        })
+        .catch(error => {
+            console.error('Immediate pages fetch failed:', error);
+            
+            // Hide loading indicator and show content even on error
+            if (loadingElement && contentElement) {
+                loadingElement.style.display = 'none';
+                contentElement.style.display = 'block';
+            }
+        });
+}
+</script>
+
+{% if session.status == 'running' %}
+<script>
+// Comprehensive auto-updating for running sessions (every 5 seconds)
+let lastLogCount = parseInt('{{ logs|length|default:0 }}');
+let lastPageCount = parseInt('{{ pages|length|default:0 }}');
+let isPolling = true;
+let pollInterval;
+let errorCount = 0;
+const MAX_ERRORS = 5;
+
+function updateSessionData() {
+    if (!isPolling) {
+        console.log('Polling stopped, skipping update');
+        return;
+    }
+    
+    console.log('Updating session data...');
+    
+    // Update session status (pages crawled, links discovered, etc.)
+    fetch('{% url "crawler_app:session_status" session.id %}')
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            updateSessionStats(data);
+            errorCount = 0; // Reset error count on success
+            
+            // Check if session completed
+            if (data.status !== 'running') {
+                console.log('Session completed, stopping polling and refreshing page');
+                isPolling = false;
+                clearInterval(pollInterval);
+                // Refresh the page to show final results
+                window.location.reload();
+                return;
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching session status:', error);
+            errorCount++;
+            if (errorCount >= MAX_ERRORS) {
+                console.error('Too many errors, stopping polling');
+                isPolling = false;
+                clearInterval(pollInterval);
+            }
+        });
+    
+    // Only fetch pages and logs if session is still running
+    if (!isPolling) {
+        console.log('Session not running, skipping pages and logs fetch');
+        return;
+    }
+    
+    // Update crawled pages with timeout
+    const pagesPromise = fetch('{% url "crawler_app:session_pages" session.id %}', {
+        signal: AbortSignal.timeout(5000) // 5 second timeout
+    });
+    
+    pagesPromise
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(pages => {
+            console.log(`Pages API: received ${pages.length} pages (was ${lastPageCount})`);
+            // Always update pages, not just when count changes
+            updateCrawledPages(pages);
+            lastPageCount = pages.length;
+        })
+        .catch(error => {
+            if (error.name === 'TimeoutError') {
+                console.warn('Pages API timeout, skipping this update');
+            } else if (error.message !== 'Load failed') {
+                console.error('Pages fetch failed:', error.message);
+            }
+            // Don't let page errors stop the entire polling
+        });
+    
+    // Update logs with timeout
+    const logsPromise = fetch('{% url "crawler_app:session_logs" session.id %}', {
+        signal: AbortSignal.timeout(5000) // 5 second timeout
+    });
+    
+    logsPromise
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(logs => {
+            console.log(`Logs API: received ${logs.length} logs (was ${lastLogCount})`);
+            // Always update logs, not just when count changes
+            updateLogs(logs);
+            lastLogCount = logs.length;
+        })
+        .catch(error => {
+            if (error.name === 'TimeoutError') {
+                console.warn('Logs API timeout, skipping this update');
+            } else if (error.message !== 'Load failed') {
+                console.error('Logs fetch failed:', error.message);
+            }
+            // Don't let log errors stop the entire polling
+        });
+}
+
+function updateSessionStats(data) {
+    // Update pages crawled
+    const pagesCrawledElement = document.querySelector('#pages-crawled');
+    if (pagesCrawledElement) {
+        pagesCrawledElement.textContent = data.pages_crawled;
+    }
+    
+    // Update links discovered
+    const linksElement = document.querySelector('#links-discovered');
+    if (linksElement) {
+        linksElement.textContent = data.total_links_discovered;
+    }
+    
+    // Update status if changed
+    const statusElement = document.querySelector('#session-status');
+    if (statusElement) {
+        statusElement.textContent = data.status;
+        statusElement.className = `badge ${data.status === 'running' ? 'bg-warning' : 
+                                   data.status === 'completed' ? 'bg-success' : 'bg-danger'}`;
+    }
+    
+    // Handle completion transition
+    if (data.status === 'completed') {
+        // Replace "In Progress" badges with actual numbers
+        const progressBadges = document.querySelectorAll('.badge.bg-warning');
+        progressBadges.forEach(badge => {
+            if (badge.textContent.includes('In Progress')) {
+                badge.className = 'badge bg-success';
+                badge.innerHTML = `<i class="fas fa-check me-1"></i>Completed`;
+            }
+        });
+        
+        // Show completion message
+        const completionAlert = document.createElement('div');
+        completionAlert.className = 'alert alert-success alert-dismissible fade show';
+        completionAlert.innerHTML = `
+            <i class="fas fa-check-circle me-2"></i>
+            <strong>Crawl Completed!</strong> Successfully crawled ${data.pages_crawled} pages and discovered ${data.total_links_discovered} links.
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        // Insert at top of page
+        const container = document.querySelector('.container-fluid');
+        if (container) {
+            container.insertBefore(completionAlert, container.firstChild);
+        }
+    }
+}
+
+function updateCrawledPages(pages) {
+    console.log('Updating crawled pages:', pages.length, 'pages');
+    const pagesContainer = document.querySelector('#crawled-pages-container');
+    
+    if (!pagesContainer) {
+        console.error('Pages container not found');
+        return;
+    }
+    
+    // Clear existing pages
+    const tbody = pagesContainer.querySelector('tbody');
+    if (tbody) {
+        tbody.innerHTML = '';
+        
+        if (pages.length === 0) {
+            // Show no pages message
+            const noPagesRow = document.createElement('tr');
+            noPagesRow.innerHTML = `
+                <td colspan="4" class="text-center py-4">
+                    <i class="fas fa-inbox fa-2x text-muted mb-3"></i>
+                    <p class="text-muted mb-0">No pages crawled yet.</p>
+                </td>
+            `;
+            tbody.appendChild(noPagesRow);
+        } else {
+            // Add pages (already in newest-first order from API)
+            pages.forEach(page => {
+                const row = createPageRow(page);
+                tbody.appendChild(row);
+            });
+        }
+        console.log('Pages table updated with', pages.length, 'pages');
+    } else {
+        console.error('Table body not found');
+    }
+}
+
+function createPageRow(page) {
+    const row = document.createElement('tr');
+    
+    const crawledAt = new Date(page.crawled_at);
+    const timeStr = crawledAt.toLocaleDateString('en-US', { 
+        month: 'short', 
+        day: 'numeric', 
+        hour: '2-digit', 
+        minute: '2-digit' 
+    });
+    
+    // Truncate title and URL for display
+    const title = page.title.length > 30 ? page.title.substring(0, 30) + '...' : page.title;
+    const url = page.url.length > 40 ? page.url.substring(0, 40) + '...' : page.url;
+    
+    row.innerHTML = `
+        <td>${title}</td>
+        <td>
+            <a href="${page.url}" target="_blank" class="text-decoration-none">
+                ${url}
+                <i class="fas fa-external-link-alt ms-1"></i>
+            </a>
+        </td>
+        <td>${timeStr}</td>
+        <td>${page.file_size_formatted}</td>
+    `;
+    
+    return row;
+}
+
+function updateLogs(logs) {
+    console.log('Updating logs:', logs.length, 'log entries');
+    const logContainer = document.querySelector('.log-container');
+    if (!logContainer) {
+        console.error('Log container not found');
+        return;
+    }
+    
+    // Clear existing logs
+    logContainer.innerHTML = '';
+    
+    // Add all logs (already in newest-first order from backend)
+    logs.forEach(log => {
+        const logEntry = createLogElement(log);
+        logContainer.appendChild(logEntry);
+    });
+    
+    // Scroll to top to show newest logs
+    logContainer.scrollTop = 0;
+    console.log('Logs updated with', logs.length, 'entries');
+}
+
+function createLogElement(log) {
+    const div = document.createElement('div');
+    div.className = 'mb-2 p-2 border-start border-3 ' + 
+        (log.level === 'ERROR' ? 'border-danger bg-danger bg-opacity-10' :
+         log.level === 'WARNING' ? 'border-warning bg-warning bg-opacity-10' :
+         'border-info bg-info bg-opacity-10');
+    
+    const timestamp = new Date(log.timestamp);
+    const timeStr = timestamp.toLocaleTimeString('en-US', { 
+        hour12: false, 
+        hour: '2-digit', 
+        minute: '2-digit', 
+        second: '2-digit' 
+    });
+    
+    div.innerHTML = `
+        <div class="d-flex justify-content-between align-items-start">
+            <span class="badge ${log.level === 'ERROR' ? 'bg-danger' : 
+                              log.level === 'WARNING' ? 'bg-warning' : 'bg-info'} me-2">
+                ${log.level}
+            </span>
+            <small class="text-muted">${timeStr}</small>
+        </div>
+        <p class="mb-0 mt-1 small">${log.message}</p>
+    `;
+    
+    return div;
+}
+
+// Start polling every 5 seconds for running sessions
+pollInterval = setInterval(updateSessionData, 5000);
+
+// Stop polling when page is hidden (performance optimization)
+document.addEventListener('visibilitychange', function() {
+    if (document.hidden) {
+        isPolling = false;
+        clearInterval(pollInterval);
+    } else {
+        isPolling = true;
+        pollInterval = setInterval(updateSessionData, 5000);
+    }
+});
+
+
+// Clean up intervals when page unloads
+window.addEventListener('beforeunload', function() {
+    if (pollInterval) clearInterval(pollInterval);
+});
+</script>
+{% endif %}
+{% endblock %}

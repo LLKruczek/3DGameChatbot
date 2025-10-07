@@ -1,0 +1,151 @@
+{% extends 'base.html' %}
+
+{% block title %}All Crawled Pages - {{ session.name }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1><i class="fas fa-list me-2"></i>All Crawled Pages</h1>
+            <div>
+                <a href="{% url 'crawler_app:session_detail' session.id %}" class="btn btn-secondary me-2">
+                    <i class="fas fa-arrow-left me-1"></i>Back to Session
+                </a>
+                <a href="{% url 'crawler_app:dashboard' %}" class="btn btn-outline-secondary">
+                    <i class="fas fa-tachometer-alt me-1"></i>Dashboard
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-file-alt me-2"></i>
+                    {{ session.name }} - {{ session.base_url }}
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-md-3">
+                        <strong>Total Pages:</strong> {{ session.pages_crawled }}
+                    </div>
+                    <div class="col-md-3">
+                        <strong>Status:</strong> 
+                        {% if session.status == 'completed' %}
+                            <span class="badge bg-success">Completed</span>
+                        {% elif session.status == 'failed' %}
+                            <span class="badge bg-danger">Failed</span>
+                        {% else %}
+                            <span class="badge bg-secondary">{{ session.status|title }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-3">
+                        <strong>Started:</strong> {{ session.started_at|date:"M d, Y H:i" }}
+                    </div>
+                    <div class="col-md-3">
+                        <strong>Completed:</strong> {{ session.completed_at|date:"M d, Y H:i" }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-globe me-2"></i>
+                    Crawled Pages ({{ page_obj.paginator.count }} total)
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if pages %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Title</th>
+                                    <th>URL</th>
+                                    <th>Crawled At</th>
+                                    <th>Size</th>
+                                    <th>Links Found</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for page in pages %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ page.title|truncatechars:50 }}</strong>
+                                    </td>
+                                    <td>
+                                        <a href="{{ page.url }}" target="_blank" class="text-decoration-none">
+                                            {{ page.url|truncatechars:60 }}
+                                            <i class="fas fa-external-link-alt ms-1"></i>
+                                        </a>
+                                    </td>
+                                    <td>{{ page.crawled_at|date:"M d, Y H:i:s" }}</td>
+                                    <td>{{ page.get_file_size|filesizeformat }}</td>
+                                    <td>
+                                        <span class="badge bg-info">
+                                            {{ page.get_links|length }} links
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <a href="{{ page.url }}" target="_blank" class="btn btn-sm btn-outline-primary">
+                                            <i class="fas fa-external-link-alt"></i> Visit
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Pagination -->
+                    {% if page_obj.has_other_pages %}
+                    <nav aria-label="Pages pagination">
+                        <ul class="pagination justify-content-center">
+                            {% if page_obj.has_previous %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page=1">&laquo; First</a>
+                                </li>
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}">Previous</a>
+                                </li>
+                            {% endif %}
+                            
+                            <li class="page-item active">
+                                <span class="page-link">
+                                    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                                </span>
+                            </li>
+                            
+                            {% if page_obj.has_next %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ page_obj.next_page_number }}">Next</a>
+                                </li>
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}">Last &raquo;</a>
+                                </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                    {% endif %}
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">No pages crawled yet.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

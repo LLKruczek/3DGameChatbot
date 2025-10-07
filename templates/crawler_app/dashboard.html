@@ -1,0 +1,197 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - Django Crawler{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1><i class="fas fa-tachometer-alt me-2"></i>Dashboard</h1>
+            <a href="{% url 'web_crawler:start_crawl' %}" class="btn crawl-button">
+                <i class="fas fa-play me-2"></i>Start New Crawl
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-database fa-2x text-primary mb-3"></i>
+                <h5 class="card-title">Total Pages</h5>
+                {% if active_sessions > 0 %}
+                    <span class="badge bg-warning fs-6">
+                        <i class="fas fa-spinner fa-spin me-1"></i>In Progress
+                    </span>
+                {% else %}
+                    <h3 class="text-primary">{{ total_pages }}</h3>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-list fa-2x text-success mb-3"></i>
+                <h5 class="card-title">Total Sessions</h5>
+                <h3 class="text-success">{{ total_sessions }}</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-clock fa-2x text-info mb-3"></i>
+                <h5 class="card-title">Active Sessions</h5>
+                <h3 class="text-info">{{ active_sessions }}</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-history me-2"></i>Recent Crawl Sessions</h5>
+            </div>
+            <div class="card-body">
+                {% if sessions %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>URL</th>
+                                    <th>Status</th>
+                                    <th>Pages</th>
+                                    <th>Started</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for session in sessions %}
+                                <tr>
+                                    <td>{{ session.name }}</td>
+                                    <td>
+                                        <a href="{{ session.base_url }}" target="_blank" class="text-decoration-none">
+                                            {{ session.base_url|truncatechars:30 }}
+                                            <i class="fas fa-external-link-alt ms-1"></i>
+                                        </a>
+                                    </td>
+                                    <td>
+                                        {% if session.status == 'completed' %}
+                                            <span class="badge bg-success status-badge">Completed</span>
+                                        {% elif session.status == 'running' %}
+                                            <span class="badge bg-warning status-badge">Running</span>
+                                        {% elif session.status == 'failed' %}
+                                            <span class="badge bg-danger status-badge">Failed</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary status-badge">Pending</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if session.status == 'running' %}
+                                            <span class="badge bg-warning">
+                                                <i class="fas fa-spinner fa-spin me-1"></i>In Progress
+                                            </span>
+                                        {% else %}
+                                            {{ session.pages_crawled }}
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ session.started_at|date:"M d, Y H:i" }}</td>
+                                    <td>
+                                        <a href="{% url 'crawler_app:session_detail' session.id %}" class="btn btn-sm btn-outline-primary">
+                                            <i class="fas fa-eye"></i> View
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">No crawl sessions yet. Start your first crawl!</p>
+                        <a href="{% url 'web_crawler:start_crawl' %}" class="btn crawl-button">
+                            <i class="fas fa-play me-2"></i>Start Crawling
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Only start polling if there are active sessions
+    const activeSessionsCount = parseInt('{{ active_sessions }}');
+    
+    if (activeSessionsCount > 0) {
+        console.log(`Dashboard: Found ${activeSessionsCount} active sessions, starting polling...`);
+        
+        let pollInterval;
+        let isPolling = true;
+        
+        function checkActiveSessions() {
+            if (!isPolling) {
+                console.log('Dashboard polling stopped');
+                return;
+            }
+            
+            console.log('Dashboard: Checking for session status changes...');
+            
+            // Fetch current dashboard stats
+            fetch('{% url "crawler_app:dashboard_stats" %}')
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    const newActiveCount = data.active_sessions;
+                    console.log(`Dashboard: Active sessions changed from ${activeSessionsCount} to ${newActiveCount}`);
+                    
+                    // If active sessions decreased, refresh the page
+                    if (newActiveCount < activeSessionsCount) {
+                        console.log('Dashboard: Active sessions decreased, refreshing page...');
+                        isPolling = false;
+                        clearInterval(pollInterval);
+                        window.location.reload();
+                    }
+                })
+                .catch(error => {
+                    console.error('Dashboard polling error:', error);
+                });
+        }
+        
+        // Start polling every 5 seconds
+        pollInterval = setInterval(checkActiveSessions, 5000);
+        
+        // Stop polling when page is hidden (performance optimization)
+        document.addEventListener('visibilitychange', function() {
+            if (document.hidden) {
+                isPolling = false;
+                clearInterval(pollInterval);
+            } else {
+                isPolling = true;
+                pollInterval = setInterval(checkActiveSessions, 5000);
+            }
+        });
+        
+        // Clean up when page unloads
+        window.addEventListener('beforeunload', function() {
+            if (pollInterval) clearInterval(pollInterval);
+        });
+    } else {
+        console.log('Dashboard: No active sessions, skipping polling');
+    }
+});
+</script>
+{% endblock %}
